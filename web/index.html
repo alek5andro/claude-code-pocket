@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="Pocket">
+<title>Claude Code Pocket</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%230b57d0'/%3E%3Cstop offset='1' stop-color='%239b5de5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M16 3a13 13 0 0 1 0 26H5a2 2 0 0 1-2-2V16A13 13 0 0 1 16 3z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Code&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=add,arrow_upward,build,check,close,content_copy,contrast,dark_mode,edit_square,light_mode,logout,menu,search,stop&display=block">
+<script>
+// theme is set before first paint to avoid a flash
+(() => { const t = localStorage.getItem('theme') || 'auto'; document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : t; })();
+</script>
+<style>
+  :root { color-scheme:light; --bg:#ffffff; --side:#f0f4f9; --field:#f0f4f9; --card:#ffffff; --hover:#e3e9f1; --sel:#d3e3fd; --onsel:#041e49; --user:#e9eef6; --line:#e0e4ea; --text:#1f1f1f; --dim:#5c6066; --accent:#0b57d0; --onaccent:#ffffff; --ok:#188038; --mid:#b06000; --bad:#b3261e; --badbg:#fce8e6; --code:#f5f7fa; --shadow:0 1px 3px rgba(60,64,67,.14),0 6px 20px rgba(60,64,67,.10); }
+  :root[data-theme=dark] { color-scheme:dark; --bg:#131314; --side:#1b1c1d; --field:#1e1f20; --card:#282a2c; --hover:#2c2e30; --sel:#1f3760; --onsel:#d3e3fd; --user:#282a2c; --line:#37393b; --text:#e3e3e3; --dim:#a4a9ae; --accent:#a8c7fa; --onaccent:#062e6f; --ok:#6dd58c; --mid:#fcc934; --bad:#f2b8b5; --badbg:#3a1d1c; --code:#1b1c1d; --shadow:0 2px 12px rgba(0,0,0,.45); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--text); font:16px/1.6 "Google Sans",Roboto,system-ui,-apple-system,"Segoe UI",sans-serif; display:flex; flex-direction:column; height:100dvh; overflow:hidden; -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .hidden { display:none !important; }
+  .ic { font:normal 400 22px/1 "Material Symbols Rounded"; width:1em; height:1em; overflow:hidden; display:inline-block; flex:none; user-select:none; font-feature-settings:"liga"; white-space:nowrap; }
+  .ib { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; color:var(--dim); flex:none; transition:background .15s; }
+  .ib:hover { background:var(--hover); color:var(--text); }
+  .mark { width:34px; height:34px; flex:none; border-radius:50% 50% 50% 22%; background:linear-gradient(135deg,#0b57d0,#9b5de5); }
+
+  /* sign-in */
+  #login { margin:auto; width:min(420px,92vw); text-align:center; padding:44px 36px; border-radius:28px; background:var(--side); }
+  #login .mark { margin:0 auto 18px; width:48px; height:48px; }
+  #login h1 { font-size:28px; font-weight:500; line-height:1.2; margin:0 0 6px; }
+  #login p { color:var(--dim); margin:0 0 28px; }
+  #login input { width:100%; padding:15px 20px; border-radius:16px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  #login input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  #login button { width:100%; margin-top:14px; padding:13px; border-radius:99px; background:var(--accent); color:var(--onaccent); font-weight:500; }
+  #loginErr { color:var(--bad); min-height:24px; margin-top:10px; font-size:14px; }
+
+  /* layout */
+  #app { display:flex; flex:1; min-height:0; }
+  #side { width:290px; flex:none; background:var(--side); display:flex; flex-direction:column; min-height:0; padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); z-index:6; }
+  #scrim { display:none; }
+  #main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .brand { display:flex; align-items:center; gap:10px; padding:2px 4px 12px; font-size:20px; font-weight:500; }
+  .brand .mark { width:26px; height:26px; }
+  .brand span { flex:1; }
+  #btnNew { display:flex; align-items:center; gap:12px; align-self:flex-start; padding:0 22px 0 16px; height:52px; flex:none; border-radius:16px; background:var(--card); box-shadow:var(--shadow); font-weight:500; font-size:15px; margin-bottom:14px; transition:transform .15s; }
+  #btnNew:hover { transform:translateY(-1px); }
+  #btnNew .ic { color:var(--accent); }
+  #searchBox { display:flex; align-items:center; gap:8px; height:42px; flex:none; padding:0 14px; border-radius:99px; background:var(--hover); color:var(--dim); margin-bottom:6px; }
+  #search { flex:1; min-width:0; border:0; outline:0; background:none; color:var(--text); font:inherit; }
+  #searchBox:focus-within { box-shadow:inset 0 0 0 2px var(--accent); }
+  #rows { flex:1; overflow-y:auto; min-height:0; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  #rows h3 { font-size:13px; font-weight:500; color:var(--dim); margin:10px 14px 4px; }
+  .row { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px 14px; border-radius:99px; font-size:14px; line-height:1.4; }
+  .row:hover { background:var(--hover); }
+  .row.active { background:var(--sel); color:var(--onsel); font-weight:500; }
+  .row b { flex:1; font-weight:inherit; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row small { color:var(--dim); font-size:12px; font-weight:400; flex:none; }
+  .row.active small { color:inherit; opacity:.75; }
+  #foot { display:flex; gap:4px; padding-top:8px; }
+  #foot button { display:flex; align-items:center; justify-content:center; gap:8px; flex:1; height:42px; border-radius:99px; font-size:13px; color:var(--dim); }
+  #foot button:hover { background:var(--hover); color:var(--text); }
+  #foot .ic { font-size:19px; }
+
+  #bar { display:flex; align-items:center; gap:8px; padding:calc(8px + env(safe-area-inset-top)) 14px 6px; min-height:58px; }
+  #title { font-weight:500; font-size:18px; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  #usage { display:flex; gap:4px; border-radius:99px; transition:opacity .2s; color:var(--dim); font-size:13px; flex:none; }
+  #usage:hover { background:var(--hover); }
+  #usage .u { display:flex; align-items:center; gap:6px; padding:7px 9px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  #usage .ring { width:18px; height:18px; border-radius:50%; background:conic-gradient(var(--c,var(--accent)) calc(var(--p)*1%),var(--line) 0); -webkit-mask:radial-gradient(circle,transparent 5.5px,#000 6px); mask:radial-gradient(circle,transparent 5.5px,#000 6px); }
+  #usage .mid { --c:var(--mid); }
+  #usage .hi { --c:var(--bad); }
+  #pc { display:flex; align-items:center; gap:7px; color:var(--dim); white-space:nowrap; font-size:13px; padding:0 6px; }
+  #pc i { width:9px; height:9px; border-radius:50%; background:var(--bad); flex:none; }
+  #pc.on i { background:var(--ok); }
+
+  #tabList { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:2px 16px 8px; flex:none; }
+  #tabList::-webkit-scrollbar { display:none; }
+  #tabList:empty { display:none; }
+  .tab { display:flex; align-items:center; max-width:220px; height:36px; padding:0 4px 0 14px; border-radius:10px; border:1px solid var(--line); color:var(--dim); font-size:14px; white-space:nowrap; flex:none; cursor:pointer; }
+  .tab:hover { background:var(--hover); }
+  .tab.active { background:var(--sel); color:var(--onsel); border-color:transparent; font-weight:500; }
+  .tab span.t { overflow:hidden; text-overflow:ellipsis; }
+  .tab .x { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; margin-left:3px; flex:none; }
+  .tab .x .ic { font-size:17px; }
+  .tab .x:hover { background:rgba(128,128,128,.2); }
+  .spin { width:14px; height:14px; margin-right:8px; border-radius:50%; border:2px solid var(--accent); border-right-color:transparent; animation:sp .8s linear infinite; flex:none; display:inline-block; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+
+  /* messages */
+  #msgs { flex:1; overflow-y:auto; min-height:0; padding:18px 20px 10px; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  .wrap { max-width:780px; margin:0 auto; }
+  .m { margin:0 0 18px; overflow-wrap:anywhere; }
+  .m.u { width:fit-content; max-width:min(84%,620px); margin:26px 0 26px auto; background:var(--user); border-radius:24px 6px 24px 24px; padding:12px 18px; white-space:pre-wrap; }
+  .m.t { color:var(--dim); font-size:13px; line-height:1.55; }
+  .m.t .chip { display:inline-flex; align-items:center; gap:8px; max-width:100%; padding:6px 14px 6px 10px; border-radius:99px; background:var(--field); }
+  .m.t .chip .ic { font-size:17px; }
+  .m.t .chip span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .m.t summary { list-style:none; cursor:pointer; width:fit-content; max-width:100%; display:flex; border-radius:99px; }
+  .m.t summary::-webkit-details-marker { display:none; }
+  .m.t summary:hover .chip { background:var(--hover); }
+  .m.t pre { margin:8px 0 0; padding:12px 16px; border-radius:16px; background:var(--field); white-space:pre-wrap; font:12.5px/1.6 "Google Sans Code",ui-monospace,Consolas,monospace; }
+  .m.n { color:var(--bad); background:var(--badbg); border-radius:16px; padding:12px 16px; font-size:14px; }
+  .m.w { color:var(--dim); font-size:14px; }
+  .work > div { display:flex; align-items:center; margin-bottom:10px; }
+  .work i.sh { display:block; height:12px; border-radius:6px; margin:8px 0; background:linear-gradient(90deg,var(--field) 0%,#8ab4f8 35%,#c58af9 55%,var(--field) 90%); background-size:300% 100%; animation:sh 2.2s linear infinite; opacity:.65; }
+  .work i.sh + i.sh { width:72%; }
+  @keyframes sh { from { background-position:150% 0; } to { background-position:-150% 0; } }
+  .m.a p { margin:0 0 12px; }
+  .m.a h3 { font-size:18px; font-weight:500; line-height:1.35; margin:22px 0 8px; }
+  .m.a b { font-weight:600; }
+  .m.a ul,.m.a ol { margin:0 0 12px; padding-left:24px; }
+  .m.a li { margin:4px 0; }
+  .m.a li::marker { color:var(--dim); }
+  .m.a pre { position:relative; background:var(--code); border-radius:16px; padding:16px 18px; margin:0 0 14px; overflow:hidden; }
+  .m.a code { background:var(--field); border-radius:6px; padding:2px 6px; font-family:"Google Sans Code",ui-monospace,Consolas,monospace; font-size:.86em; }
+  .m.a pre code { display:block; overflow-x:auto; background:none; padding:0 34px 0 0; font-size:13.5px; line-height:1.55; overflow-wrap:normal; }
+  .copy { position:absolute; top:6px; right:6px; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; color:var(--dim); background:var(--code); }
+  .copy:hover { background:var(--hover); }
+  .copy .ic { font-size:18px; }
+  .m.a a { color:var(--accent); }
+  .m.a table { border-collapse:collapse; display:block; overflow-x:auto; margin:0 0 14px; font-size:14.5px; }
+  .m.a td,.m.a th { border-bottom:1px solid var(--line); padding:9px 18px 9px 0; text-align:left; vertical-align:top; }
+  .m.a th { font-weight:500; color:var(--dim); white-space:nowrap; }
+  #empty { color:var(--dim); text-align:center; margin-top:20vh; }
+  #hello { margin-top:max(8vh,14px); }
+  #hello h1 { font-size:clamp(34px,5.4vw,50px); line-height:1.15; font-weight:500; letter-spacing:-.02em; margin:0 0 4px; width:fit-content; background:linear-gradient(90deg,#4285f4,#9b72cb 55%,#d96570); -webkit-background-clip:text; background-clip:text; color:transparent; padding-bottom:4px; }
+  #hello p { font-size:clamp(20px,3vw,28px); line-height:1.3; color:var(--dim); margin:0 0 34px; }
+  #hello .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .card { text-align:left; background:var(--field); border-radius:18px; padding:16px 18px; min-height:100px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; font-size:15px; line-height:1.4; }
+  .card:hover { background:var(--hover); }
+  .card b { font-weight:400; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .card small { color:var(--dim); font-size:13px; }
+
+  /* composer */
+  #composer { padding:4px 20px calc(16px + env(safe-area-inset-bottom)); }
+  #box { max-width:820px; margin:0 auto; background:var(--field); border-radius:28px; padding:8px; transition:box-shadow .2s,background .2s; }
+  #box:focus-within { background:var(--card); box-shadow:var(--shadow),0 0 0 1px var(--line); }
+  #input { display:block; width:100%; resize:none; border:0; outline:0; background:none; color:var(--text); font:inherit; line-height:1.5; max-height:38vh; padding:10px 14px 6px; }
+  #input::placeholder { color:var(--dim); }
+  #tools { display:flex; align-items:center; gap:4px; }
+  #tools .sp { flex:1; }
+  select { appearance:none; -webkit-appearance:none; border:0; border-radius:99px; height:40px; padding:0 30px 0 14px; max-width:150px; min-width:0; color:var(--dim); font:inherit; font-size:14px; cursor:pointer; text-overflow:ellipsis; background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23808489' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 12px center; }
+  select:hover { background-color:var(--hover); color:var(--text); }
+  option { background:var(--card); color:var(--text); }
+  #send { width:42px; height:42px; border-radius:50%; background:var(--accent); color:var(--onaccent); display:grid; place-items:center; flex:none; transition:background .15s,border-radius .2s; }
+  #send:disabled { background:var(--hover); color:var(--dim); cursor:default; }
+  #send.stop { border-radius:14px; background:var(--sel); color:var(--onsel); }
+  #thumbs { display:flex; gap:8px; flex-wrap:wrap; padding:6px 6px 2px; }
+  #thumbs:empty { display:none; }
+  .th { position:relative; width:72px; height:72px; border-radius:16px; overflow:hidden; background:var(--hover); }
+  .th img { width:100%; height:100%; object-fit:cover; display:block; }
+  .th.doc { width:auto; max-width:230px; padding:8px 38px 8px 14px; display:flex; flex-direction:column; justify-content:center; font-size:13px; line-height:1.4; }
+  .th.doc b { color:var(--dim); font-size:12px; font-weight:500; }
+  .th.doc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .th button { position:absolute; top:4px; right:4px; background:rgba(0,0,0,.6); color:#fff; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; }
+  .th button .ic { font-size:16px; }
+  .m.u .docs { margin-top:6px; font-size:14px; color:var(--dim); }
+  .m.u .pics { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .m.u .pics img { width:84px; height:84px; object-fit:cover; border-radius:14px; }
+
+  @media (min-width:861px) { #app.closed #side { display:none; } }
+  @media (max-width:860px) {
+    #side { position:fixed; inset:0 auto 0 0; width:min(320px,86vw); border-radius:0 24px 24px 0; transform:translateX(-102%); visibility:hidden; transition:transform .25s cubic-bezier(.2,0,0,1),visibility .25s; }
+    #app.open #side { transform:none; visibility:visible; }
+    #app.open #scrim { display:block; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:5; }
+    #bar { padding-left:6px; padding-right:8px; gap:2px; }
+    #title { font-size:17px; }
+    #usage { gap:0; }
+    #usage .u { padding:10px 4px; font-size:12px; gap:4px; }
+    #usage .ring { width:16px; height:16px; -webkit-mask:radial-gradient(circle,transparent 4.5px,#000 5px); mask:radial-gradient(circle,transparent 4.5px,#000 5px); }
+    #pc span { display:none; }
+    #msgs { padding:10px 16px; }
+    #composer { padding:4px 10px calc(10px + env(safe-area-inset-bottom)); }
+    .card { padding:14px; font-size:14px; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } .work i.sh { animation:none; } }
+</style>
+</head>
+<body>
+<form id="login" class="hidden">
+  <div class="mark"></div>
+  <h1>Claude Code Pocket</h1>
+  <p>Your computer's Claude Code chats, wherever you are</p>
+  <input id="pw" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+  <button>Sign in</button>
+  <div id="loginErr" role="alert"></div>
+</form>
+
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="brand"><div class="mark"></div><span>Pocket</span><button class="ib" id="btnClose" aria-label="Close menu"><i class="ic">close</i></button></div>
+    <button id="btnNew"><i class="ic">edit_square</i>New chat</button>
+    <label id="searchBox"><i class="ic">search</i><input id="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>
+    <div id="rows"></div>
+    <div id="foot"><button id="theme"></button><button id="out"><i class="ic">logout</i>Sign out</button></div>
+  </aside>
+  <div id="scrim"></div>
+  <div id="main">
+    <div id="bar">
+      <button class="ib" id="btnList" aria-label="All chats"><i class="ic">menu</i></button>
+      <div id="title"></div>
+      <button id="usage" title="Plan usage (tap to refresh)"></button>
+      <div id="pc"><i></i><span>Computer</span></div>
+    </div>
+    <div id="tabList"></div>
+    <div id="msgs"><div class="wrap" id="list"></div></div>
+    <div id="composer">
+      <div id="box">
+        <div id="thumbs"></div>
+        <textarea id="input" rows="1" placeholder="Message Claude Code…" aria-label="Message"></textarea>
+        <div id="tools">
+          <button class="ib" id="attach" aria-label="Add photo or document"><i class="ic">add</i></button>
+          <input id="file" type="file" multiple class="hidden">
+          <select id="mode" aria-label="Permissions">
+            <option value="default">Default</option>
+            <option value="auto">Auto</option>
+            <option value="acceptEdits">Accept edits</option>
+            <option value="plan">Plan only</option>
+            <option value="bypassPermissions">Bypass (risky)</option>
+          </select>
+          <span class="sp"></span>
+          <select id="model" aria-label="Model">
+            <option value="">Default model</option>
+            <option value="claude-opus-5-5">Opus 5.5</option>
+            <option value="claude-fable-5-2">Fable 5.2</option>
+            <option value="claude-sonnet-5-5">Sonnet 5.5</option>
+            <option value="claude-haiku-5-5">Haiku 5.5</option>
+          </select>
+          <button id="send" aria-label="Send"><i class="ic">arrow_upward</i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, doc, getDoc, collection, onSnapshot, addDoc, setDoc, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { firebaseConfig, databaseId, loginEmail } from './config.js';
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = databaseId && databaseId !== '(default)' ? getFirestore(app, databaseId) : getFirestore(app);
+const EMAIL = loginEmail;
+const $ = (id) => document.getElementById(id);
+
+// ---------- state ----------
+const S = {
+  sessions: [],            // {id,title,updatedAt,running}
+  tabs: JSON.parse(localStorage.getItem('tabs') || '[]'),   // [{id,title,isNew}]
+  active: localStorage.getItem('active') || null,
+  status: null, history: null, live: null,
+  pics: [],                // attachments of the next message: photo {url,data} or document {file,name}
+  pending: null,           // {id,text,at} a sent message the agent has not picked up yet
+  unsub: [],
+};
+const save = () => { localStorage.setItem('tabs', JSON.stringify(S.tabs)); localStorage.setItem('active', S.active || ''); };
+const online = () => S.status && Date.now() - S.status.lastSeen < 90000;
+const titleOf = (id) => (S.sessions.find((s) => s.id === id) || S.tabs.find((t) => t.id === id) || {}).title || 'New chat';
+const cmd = (c) => addDoc(collection(db, 'commands'), { ...c, createdAt: Date.now() });
+
+// ---------- minimal markdown ----------
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function inline(s) {
+  const codes = [];
+  s = esc(s).replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0001${codes.length - 1}\u0001`; });
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+       .replace(/\[([^\]\n]+)\]\([^)\s]*\)/g, '<code>$1</code>');
+  return s.replace(/\u0001(\d+)\u0001/g, (_, i) => `<code>${codes[+i]}</code>`);
+}
+function md(src) {
+  const out = [];
+  const lines = src.replace(/\r/g, '').split('\n');
+  let i = 0, para = [];
+  const flush = () => { if (para.length) { out.push('<p>' + para.map(inline).join('<br>') + '</p>'); para = []; } };
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*```/.test(l)) {
+      flush();
+      const code = [];
+      i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+      i++;
+      out.push('<pre><code>' + esc(code.join('\n')) + '</code><button class="copy" aria-label="Copy code"><i class="ic">content_copy</i></button></pre>');
+      continue;
+    }
+    const h = l.match(/^(#{1,4})\s+(.*)/);
+    if (h) { flush(); out.push(`<h3>${inline(h[2])}</h3>`); i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+      flush();
+      const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => inline(c.trim()));
+      let t = '<table><tr>' + cells(l).map((c) => `<th>${c}</th>`).join('') + '</tr>';
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) t += '<tr>' + cells(lines[i++]).map((c) => `<td>${c}</td>`).join('') + '</tr>';
+      out.push(t + '</table>');
+      continue;
+    }
+    const li = l.match(/^\s*([-*]|\d+\.)\s+(.*)/);
+    if (li) {
+      flush();
+      const tag = /\d/.test(li[1]) ? 'ol' : 'ul';
+      let t = `<${tag}>`;
+      while (i < lines.length) {
+        const m = lines[i].match(/^\s*([-*]|\d+\.)\s+(.*)/);
+        if (!m) break;
+        t += `<li>${inline(m[2])}</li>`;
+        i++;
+      }
+      out.push(t + `</${tag}>`);
+      continue;
+    }
+    if (!l.trim()) { flush(); i++; continue; }
+    para.push(l);
+    i++;
+  }
+  flush();
+  return out.join('');
+}
+
+// ---------- rendering ----------
+function itemHtml(it) {
+  if (it.r === 'u') return `<div class="m u">${esc(it.t)}</div>`;
+  if (it.r === 'a') return `<div class="m a">${md(it.t)}</div>`;
+  const lines = it.t.split('\n');
+  const chip = (t) => `<span class="chip"><i class="ic">build</i><span>${esc(t)}</span></span>`;
+  if (lines.length === 1) return `<div class="m t">${chip(lines[0])}</div>`;
+  return `<div class="m t"><details><summary>${chip(`${lines.length} steps · ${lines[lines.length - 1]}`)}</summary><pre>${esc(it.t)}</pre></details></div>`;
+}
+const work = (inner) => `<div class="m w work"><div><span class="spin"></span>${inner}</div><i class="sh"></i><i class="sh"></i></div>`;
+function hello() {
+  const h = new Date().getHours();
+  const cards = S.sessions.slice(0, 4).map((s) => `<button class="card" data-id="${s.id}"><b>${esc(s.title || '')}</b><small>${s.running ? 'Working' : ago(s.updatedAt)}</small></button>`).join('');
+  return `<div id="hello"><h1>${h < 5 || h >= 18 ? 'Good evening' : h < 12 ? 'Good morning' : 'Good afternoon'}</h1><p>What shall we work on?</p><div class="cards">${cards}</div></div>`;
+}
+function drawRows() {
+  const q = $('search').value.trim().toLowerCase();
+  const day = new Date().setHours(0, 0, 0, 0);
+  const group = (t) => (t >= day ? 'Today' : t >= day - 6 * 864e5 ? 'Last 7 days' : 'Older');
+  let g = '';
+  const html = S.sessions.filter((s) => !q || (s.title || '').toLowerCase().includes(q)).map((s) => {
+    const k = group(s.updatedAt);
+    const head = k !== g ? `<h3>${(g = k)}</h3>` : '';
+    return head + `<button class="row ${s.id === S.active ? 'active' : ''}" data-id="${s.id}">${s.running ? '<span class="spin" style="margin:0"></span>' : ''}<b>${esc(s.title || '')}</b><small>${ago(s.updatedAt)}</small></button>`;
+  }).join('') || `<h3>${q ? 'No chat with that name' : 'No chats yet'}</h3>`;
+  if (html !== lastRows) $('rows').innerHTML = lastRows = html;
+}
+let lastHtml = '', lastTabs = '', lastTab = '', lastRows = '';
+function render() {
+  // tabs
+  const tabsHtml = S.tabs.map((t) => {
+    const s = S.sessions.find((x) => x.id === t.id);
+    const run = (s && s.running) || (S.pending && S.pending.id === t.id);
+    return `<div class="tab ${t.id === S.active ? 'active' : ''}" data-id="${t.id}">${run ? '<span class="spin"></span>' : ''}<span class="t">${esc(titleOf(t.id))}</span><button class="x" data-x="${t.id}" aria-label="Close"><i class="ic">close</i></button></div>`;
+  }).join('');
+  if (tabsHtml !== lastTabs) {
+    $('tabList').innerHTML = lastTabs = tabsHtml;
+    const a = $('tabList').querySelector('.active');
+    if (a && lastTab !== S.active) { lastTab = S.active; a.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+  }
+  drawRows();
+  $('title').textContent = S.active ? titleOf(S.active) : 'Claude Code Pocket';
+  $('pc').className = online() ? 'on' : '';
+  $('pc').lastElementChild.textContent = online() ? 'Computer online' : 'Computer offline';
+  if (S.status && document.activeElement !== $('mode')) $('mode').value = S.status.mode;
+  if (S.status && document.activeElement !== $('model')) $('model').value = S.status.model || '';
+  $('usage').innerHTML = usageHtml(S.status && S.status.usage);
+
+  // messages
+  let html = '';
+  if (!S.active) html = hello();
+  else {
+    const live = S.live || {};
+    const pend = S.pending && S.pending.id === S.active ? S.pending : null;
+    const items = (S.history && S.history.items) || [];
+    if (S.history && S.history.more) html += '<div class="m w">… older messages are not shown here</div>';
+    html += items.map(itemHtml).join('');
+    if (live.running) {
+      html += itemHtml({ r: 'u', t: live.prompt || '' }) + (live.items || []).map(itemHtml).join('');
+      html += work(`Working… ${live.steps ? live.steps + ' steps' : ''}`);
+    } else if (pend) {
+      html += `<div class="m u">${esc(pend.text)}${pend.pics.length ? '<div class="pics">' + pend.pics.map((u) => `<img src="${u}">`).join('') + '</div>' : ''}${pend.docs.length ? '<div class="docs">' + pend.docs.map(esc).join(', ') + '</div>' : ''}</div>` + work(`${!online() ? 'The computer is offline. The message will not be picked up.' : pend.uploading ? (esc(pend.progress || '') || 'Uploading files…') : 'Sending to the computer…'}`);
+    } else if (live.note) html += `<div class="m n">${esc(live.note)}</div>`;
+    if (!items.length && !live.running && !pend) {
+      const isNew = (S.tabs.find((t) => t.id === S.active) || {}).isNew;
+      html += `<div id="empty">Loading from the computer…</div>`;
+      if (isNew) html = hello();
+    }
+  }
+  if (html !== lastHtml) {
+    const box = $('msgs');
+    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+    const open = new Set([...$('list').querySelectorAll('details')].map((d, i) => (d.open ? i : -1)));
+    $('list').innerHTML = html;
+    if (lastHtml) $('list').querySelectorAll('details').forEach((d, i) => { if (open.has(i)) d.open = true; });
+    lastHtml = html;
+    if (stick) box.scrollTop = box.scrollHeight;
+  }
+
+  // send button
+  const running = S.active && ((S.live && S.live.running) || (S.pending && S.pending.id === S.active));
+  const b = $('send');
+  b.className = running ? 'stop' : '';
+  const icon = running ? 'stop' : 'arrow_upward';
+  if (b.firstElementChild.textContent !== icon) b.firstElementChild.textContent = icon;
+  b.setAttribute('aria-label', running ? 'Stop' : 'Send');
+  b.disabled = !running && (!online() || (!$('input').value.trim() && !S.pics.length));
+}
+
+// ---------- actions ----------
+function openChat(id, opts = {}) {
+  if (!S.tabs.find((t) => t.id === id)) S.tabs.push({ id, title: titleOf(id), isNew: !!opts.isNew });
+  S.active = id;
+  save();
+  S.unsub.forEach((u) => u());
+  S.history = null; S.live = null; lastHtml = '';
+  S.unsub = [
+    onSnapshot(doc(db, 'history', id), (d) => { S.history = d.data() || null; render(); }),
+    onSnapshot(doc(db, 'live', id), (d) => {
+      S.live = d.data() || null;
+      if (S.pending && S.pending.id === id && S.live && (S.live.running || (S.live.at || 0) > S.pending.at)) S.pending = null;
+      render();
+    }),
+  ];
+  if (!opts.isNew && !(S.tabs.find((t) => t.id === id) || {}).isNew) cmd({ type: 'open', sessionId: id });
+  render();
+  setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; }, 300);
+}
+function closeTab(id) {
+  const i = S.tabs.findIndex((t) => t.id === id);
+  if (i < 0) return;
+  S.tabs.splice(i, 1);
+  if (S.active === id) {
+    const next = S.tabs[Math.min(i, S.tabs.length - 1)];
+    if (next) return openChat(next.id);
+    S.active = null; S.unsub.forEach((u) => u()); S.unsub = []; S.history = S.live = null;
+  }
+  save(); render();
+}
+async function sendMsg() {
+  // with no chat open, a message starts a new one
+  if (!S.active && online() && ($('input').value.trim() || S.pics.length)) openChat(crypto.randomUUID(), { isNew: true });
+  const id = S.active;
+  if (!id) return;
+  const running = (S.live && S.live.running) || (S.pending && S.pending.id === id);
+  if (running) return cmd({ type: 'stop', sessionId: id });
+  const text = $('input').value.trim();
+  const pics = S.pics.splice(0);
+  if ((!text && !pics.length) || !online()) { S.pics = pics; return; }
+  const tab = S.tabs.find((t) => t.id === id);
+  const imgs = pics.filter((p) => !p.file), docs = pics.filter((p) => p.file);
+  S.pending = { id, text, at: Date.now(), pics: imgs.map((p) => p.url), docs: docs.map((p) => p.name), uploading: pics.length > 0 };
+  $('input').value = ''; grow(); drawThumbs();
+  render();
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+  try {
+    const images = [];
+    for (const p of imgs) images.push((await addDoc(collection(db, 'uploads'), { data: p.data, mime: 'image/jpeg', createdAt: Date.now() })).id);
+    const files = [];
+    for (const p of docs) files.push(await uploadDoc(p.file, (t) => { if (S.pending) { S.pending.progress = t; render(); } }));
+    if (S.pending) { S.pending.uploading = false; S.pending.at = Date.now(); }
+    render();
+    await cmd({ type: 'send', sessionId: id, text, images, files, isNew: !!(tab && tab.isNew) });
+  } catch (err) {
+    S.pending = null; S.pics = pics; $('input').value = text; drawThumbs(); render();
+    alert('Sending failed: ' + (err.message || err));
+    return;
+  }
+  if (tab && tab.isNew) { tab.isNew = false; tab.title = (text || (docs[0] && docs[0].name) || 'Photo').slice(0, 60); save(); }
+}
+
+// ---------- photos ----------
+// Shrunk on the phone (longest side up to 1568 px, JPEG) so each fits in one Firestore document (< 1 MB).
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('This photo cannot be opened.')); i.src = url; });
+    let side = 1568, q = 0.82, out;
+    for (let n = 0; n < 6; n++) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q);
+      if (out.length < 900000) break;
+      side = Math.round(side * 0.8); q = Math.max(0.6, q - 0.06);
+    }
+    if (out.length >= 900000) throw new Error('The photo is too large.');
+    return { url: out, data: out.slice(out.indexOf(',') + 1) };
+  } finally { URL.revokeObjectURL(url); }
+}
+async function addFiles(files) {
+  for (const f of files) {
+    if (S.pics.length >= 6) { alert('At most 6 files per message.'); break; }
+    const isImg = f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name);
+    if (isImg) {
+      try { S.pics.push(await shrink(f)); drawThumbs(); continue; } catch (e) { /* a photo that cannot be decoded goes as a document */ }
+    }
+    if (f.size > MAX_DOC) { alert(`"${f.name}" is ${(f.size / 1048576).toFixed(1)} MB. The limit is 20 MB per document.`); continue; }
+    if (!f.size) { alert(`"${f.name}" is empty.`); continue; }
+    S.pics.push({ file: f, name: f.name });
+    drawThumbs();
+  }
+  render();
+}
+function drawThumbs() {
+  $('thumbs').innerHTML = S.pics.map((p, i) => p.file
+    ? `<div class="th doc"><b>${esc((p.name.split('.').pop() || 'file').slice(0, 5).toUpperCase())} · ${(p.file.size / 1048576).toFixed(1)} MB</b><span>${esc(p.name)}</span><button data-rm="${i}" aria-label="Remove"><i class="ic">close</i></button></div>`
+    : `<div class="th"><img src="${p.url}"><button data-rm="${i}" aria-label="Remove"><i class="ic">close</i></button></div>`).join('');
+}
+// A document is uploaded in 600 KB chunks (a Firestore document holds up to 1 MB).
+const MAX_DOC = 20 * 1048576, CHUNK = 600 * 1024;
+function b64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function uploadDoc(file, progress) {
+  const ref = doc(collection(db, 'uploads'));
+  const chunks = Math.ceil(file.size / CHUNK);
+  for (let i = 0; i < chunks; i++) {
+    progress(`Uploading ${file.name}… ${Math.round((i / chunks) * 100)}%`);
+    const bytes = new Uint8Array(await file.slice(i * CHUNK, (i + 1) * CHUNK).arrayBuffer());
+    await setDoc(doc(db, 'uploadChunks', `${ref.id}_${i}`), { data: b64(bytes), createdAt: Date.now() });
+  }
+  await setDoc(ref, { kind: 'file', name: file.name, mime: file.type || '', size: file.size, chunks, createdAt: Date.now() });
+  return ref.id;
+}
+const grow = () => { const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, innerHeight * 0.38) + 'px'; };
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; };
+
+$('tabList').onclick = (e) => {
+  const x = e.target.closest('[data-x]');
+  if (x) return closeTab(x.dataset.x);
+  const t = e.target.closest('.tab');
+  if (t && t.dataset.id !== S.active) openChat(t.dataset.id);
+};
+const wide = () => matchMedia('(min-width:861px)').matches;
+const closeSide = () => { $('app').classList.remove('open'); if (wide()) $('app').classList.add('closed'); };
+$('btnNew').onclick = () => { $('app').classList.remove('open'); openChat(crypto.randomUUID(), { isNew: true }); $('input').focus(); };
+$('btnList').onclick = () => {
+  if (wide()) $('app').classList.toggle('closed'); else $('app').classList.add('open');
+  cmd({ type: 'refresh' });
+};
+$('btnClose').onclick = $('scrim').onclick = closeSide;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('app').classList.remove('open'); });
+const pick = (e) => { const r = e.target.closest('[data-id]'); if (r) { $('app').classList.remove('open'); openChat(r.dataset.id); } };
+$('rows').onclick = pick;
+$('search').oninput = drawRows;
+$('list').onclick = (e) => {
+  const dl = e.target.closest('a[href*="/?dl="]');
+  if (dl) { e.preventDefault(); return showDownload(new URL(dl.href).searchParams.get('dl')); }
+  const c = e.target.closest('.copy');
+  if (c) return navigator.clipboard.writeText(c.parentElement.querySelector('code').textContent).then(() => { c.firstElementChild.textContent = 'check'; setTimeout(() => { c.firstElementChild.textContent = 'content_copy'; }, 1500); });
+  pick(e);
+};
+// theme: auto, light, dark
+const THEMES = { auto: ['contrast', 'Auto'], light: ['light_mode', 'Light'], dark: ['dark_mode', 'Dark'] };
+const sysDark = matchMedia('(prefers-color-scheme:dark)');
+function applyTheme() {
+  const t = localStorage.getItem('theme') || 'auto';
+  const real = t === 'auto' ? (sysDark.matches ? 'dark' : 'light') : t;
+  document.documentElement.dataset.theme = real;
+  document.querySelector('meta[name=theme-color]').content = real === 'dark' ? '#131314' : '#ffffff';
+  $('theme').innerHTML = `<i class="ic">${THEMES[t][0]}</i>${THEMES[t][1]}`;
+  $('theme').title = 'Change theme';
+}
+$('theme').onclick = () => { const k = Object.keys(THEMES); localStorage.setItem('theme', k[(k.indexOf(localStorage.getItem('theme') || 'auto') + 1) % 3]); applyTheme(); };
+sysDark.addEventListener('change', applyTheme);
+applyTheme();
+$('attach').onclick = () => $('file').click();
+$('file').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
+$('thumbs').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) { S.pics.splice(+b.dataset.rm, 1); drawThumbs(); render(); } };
+$('input').addEventListener('paste', (e) => {
+  const fs = [...(e.clipboardData ? e.clipboardData.files : [])];
+  if (fs.length) { e.preventDefault(); addFiles(fs); }
+});
+$('out').onclick = () => signOut(auth);
+$('send').onclick = () => sendMsg();
+$('input').oninput = () => { grow(); render(); };
+$('input').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); sendMsg(); } };
+$('mode').onchange = (e) => cmd({ type: 'mode', mode: e.target.value });
+$('model').onchange = (e) => cmd({ type: 'model', model: e.target.value });
+$('usage').onclick = () => { if (online()) { cmd({ type: 'usage' }); $('usage').style.opacity = '.5'; setTimeout(() => { $('usage').style.opacity = ''; }, 8000); } };
+// Plan usage: 5-hour and 7-day windows, in percent
+function usageHtml(u) {
+  if (!u) return '<span class="u">Usage –</span>';
+  const left = (t) => {
+    if (!t) return '';
+    const m = Math.max(0, Math.round((t - Date.now()) / 60000));
+    return m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  };
+  const one = (label, pct, reset, full) => {
+    if (pct == null) return '';
+    const p = reset && reset < Date.now() ? 0 : pct;
+    const cls = p >= 90 ? 'hi' : p >= 70 ? 'mid' : '';
+    return `<span class="u" title="${full}: ${p}% used, resets in ${left(reset)}"><span class="ring ${cls}" style="--p:${Math.min(100, p)}"></span>${label} ${p}%</span>`;
+  };
+  return one('5h', u.five, u.fiveReset, '5 hours') + one('Week', u.week, u.weekReset, '7 days');
+}
+
+$('login').onsubmit = async (e) => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  try { await signInWithEmailAndPassword(auth, EMAIL, $('pw').value); }
+  catch (err) { $('loginErr').textContent = /network/.test(err.code) ? 'No internet connection.' : 'Wrong password.'; }
+};
+
+// ---------- downloading files sent from the computer (agent/send-file.js) ----------
+async function showDownload(id) {
+  if (!/^[a-f0-9]{20}$/.test(id || '')) return;
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px';
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;color:#1f1f1f;border-radius:24px;padding:24px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;text-align:center;overflow-wrap:anywhere';
+  ov.append(card); document.body.append(ov);
+  const line = document.createElement('div'); line.textContent = 'Opening the file…'; card.append(line);
+  const btn = (tag, text, main) => { const b = document.createElement(tag); b.textContent = text; b.style.cssText = 'display:block;border:0;border-radius:99px;padding:14px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;' + (main ? 'background:#0b57d0;color:#fff' : 'background:#e9eef6;color:#1f1f1f'); card.append(b); return b; };
+  let url;
+  const close = () => { ov.remove(); if (url) URL.revokeObjectURL(url); };
+  try {
+    const d = (await getDoc(doc(db, 'downloads', id))).data();
+    if (!d) throw new Error('File not found.');
+    const parts = [];
+    for (let i = 0; i < d.chunks; i++) {
+      const c = (await getDoc(doc(db, 'downloadChunks', id + '_' + i))).data();
+      if (!c) throw new Error('The file is incomplete.');
+      parts.push(Uint8Array.from(atob(c.data), (x) => x.charCodeAt(0)));
+    }
+    const file = new File(parts, d.name, { type: d.mime });
+    url = URL.createObjectURL(file);
+    line.textContent = d.name; line.style.fontWeight = '600';
+    const a = btn('a', 'Download', true); a.href = url; a.download = d.name;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) btn('button', 'Share…').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+  } catch (err) { line.textContent = 'Error: ' + err.message; }
+  btn('button', 'Close').onclick = close;
+}
+
+let started = false;
+onAuthStateChanged(auth, (u) => {
+  $('login').classList.toggle('hidden', !!u);
+  $('app').classList.toggle('hidden', !u);
+  if (!u || started) { if (!u) started = false; return; }
+  started = true;
+  onSnapshot(doc(db, 'agent', 'status'), (d) => { S.status = d.data() || null; render(); });
+  onSnapshot(query(collection(db, 'sessions'), orderBy('updatedAt', 'desc'), limit(40)), (snap) => {
+    S.sessions = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    render();
+  });
+  const dl = new URLSearchParams(location.search).get('dl');
+  if (dl) { history.replaceState(null, '', '/'); showDownload(dl); }
+  setInterval(render, 20000); // refreshes the online/offline indicator
+  if (S.active && S.tabs.find((t) => t.id === S.active)) openChat(S.active); else { S.active = null; render(); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "projectId": "YOUR_PROJECT_ID",
+  "databaseId": "(default)",
+  "serviceAccount": "service-account.json",
+  "cwd": "/absolute/path/to/the/folder/you/run/claude/in",
+  "permissionMode": "default",
+  "model": "",
+  "claudePath": "",
+  "showInVsCode": true,
+  "webUrl": "https://YOUR_PROJECT_ID.web.app"
+}

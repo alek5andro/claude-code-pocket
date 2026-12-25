@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "public": "web",
+    "ignore": ["config.example.js", "**/.*"],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  },
+  "firestore": { "rules": "firestore.rules" }
+}

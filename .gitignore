@@ -1,0 +1,10 @@
+node_modules/
+agent/config.json
+agent/service-account.json
+agent/*service-account*.json
+agent/titles.json
+web/config.js
+uploads/
+*.log
+.firebase/
+.firebaserc
